@@ -1,0 +1,6 @@
+The primary objectives of this project are as follows:
+•	To explore and understand historical population data using Exploratory Data Analysis (EDA).
+•	To apply machine learning regression algorithms—Linear Regression, Random Forest Regressor, and Support Vector Regressor (SVR)—for predicting population growth.
+•	To compare the performance of these models using evaluation metrics such as Mean Squared Error (MSE) and R² Score.
+•	To gain practical experience in the end-to-end machine learning pipeline including data preprocessing, model training, and performance evaluation.
+•	To demonstrate how AI/ML techniques can be effectively applied to solve real-world problems through predictive modeling.
