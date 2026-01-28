@@ -1,0 +1,197 @@
+//Code Snippets
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.svm import SVR
+from sklearn.metrics import mean_squared_error, r2_score
+from sklearn.model_selection import cross_val_score
+np.random.seed(42)
+
+# Step 1: Load the Dataset
+try:
+    df = pd.read_csv('population_growth_dataset.csv')
+except pd.errors.ParserError as e:
+    print(f"Error loading CSV: {e}")
+    print("Please ensure the CSV file is correctly formatted.")
+    exit(1)
+
+# Step 2: Exploratory Data Analysis (EDA)
+# Display dataset info
+print("Dataset Info:")
+print(df.info())
+print("\nSummary Statistics:")
+print(df.describe())
+# Check for missing values
+print("\nMissing Values:")
+print(df.isnull().sum())
+
+# Step 3: Data Cleaning
+# Handle missing values (if any)
+df = df.dropna()
+print("\nMissing Values After Cleaning:")
+print(df.isnull().sum())
+
+# Handle outliers in Population_Growth_Rate using IQR
+q1, q3 = df['Population_Growth_Rate'].quantile([0.25, 0.75])
+iqr = q3 - q1
+lower_bound = q1 - 1.5 * iqr
+upper_bound = q3 + 1.5 * iqr
+df['Population_Growth_Rate'] = df['Population_Growth_Rate'].clip(lower=lower_bound, upper=upper_bound)
+
+# Step 4: Visualizations
+# Correlation Matrix
+plt.figure(figsize=(10, 8))
+sns.heatmap(df.corr(), annot=True, cmap='coolwarm', fmt='.2f')
+plt.title('Correlation Matrix')
+plt.show()
+
+# Distribution of Population Growth Rate
+plt.figure(figsize=(8, 6))
+sns.histplot(df['Population_Growth_Rate'], bins=30, kde=True)
+plt.title('Population Growth Rate Distribution')
+plt.xlabel('Population Growth Rate (%)')
+plt.show()
+
+# Population Growth Rate vs Year (Trend)
+plt.figure(figsize=(8, 6))
+sns.lineplot(x='Year', y='Population_Growth_Rate', data=df)
+plt.title('Population Growth Rate Trend Over Years')
+plt.xlabel('Year')
+plt.ylabel('Population Growth Rate (%)')
+plt.show()
+
+# Scatter Plot: Population Growth Rate vs GDP Per Capita
+plt.figure(figsize=(8, 6))
+sns.scatterplot(x='GDP_Per_Capita', y='Population_Growth_Rate', data=df)
+plt.title('Population Growth Rate vs GDP Per Capita')
+plt.xlabel('GDP Per Capita')
+plt.ylabel('Population Growth Rate (%)')
+plt.show()
+
+# Step 5: Prepare Data for Modeling
+# Features (X) and target (y)
+X = df.drop('Population_Growth_Rate', axis=1)
+y = df['Population_Growth_Rate']
+
+# Scale features
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+# Split data
+X_train, X_test, y_train, y_test = train_test_split(X_scaled, y, test_size=0.2, random_state=42)
+
+# Step 6: Train Multiple Regression Models
+models = {
+    'Linear Regression': LinearRegression(),
+    'Random Forest': RandomForestRegressor(n_estimators=100, random_state=42),
+    'SVR': SVR(kernel='rbf')
+}
+
+results = []
+for name, model in models.items():
+    # Train model
+    model.fit(X_train, y_train)
+    # Predict
+    y_pred = model.predict(X_test)
+    # Evaluate
+    mse = mean_squared_error(y_test, y_pred)
+    r2 = r2_score(y_test, y_pred)
+    # Cross-validation score
+    cv_scores = cross_val_score(model, X_scaled, y, cv=5, scoring='r2')
+    results.append({
+        'Model': name,
+        'MSE': mse,
+        'R2': r2,
+        'CV_R2_Mean': cv_scores.mean(),
+        'CV_R2_Std': cv_scores.std()
+    })
+    print(f"\n{name} Results:")
+    print(f"MSE: {mse:.2f}")
+    print(f"R^2: {r2:.2f}")
+    print(f"Cross-Validation R^2: {cv_scores.mean():.2f} ± {cv_scores.std():.2f}")
+
+# Step 7: Compare Model Performance
+results_df = pd.DataFrame(results)
+print("\nModel Comparison:")
+print(results_df)
+
+# Static plots for model comparison
+plt.figure(figsize=(10, 6))
+sns.barplot(x='Model', y='R2', data=results_df, palette=['#36A2EB', '#FF6384', '#FFCE56'])
+plt.title('Model Comparison: R² Scores')
+plt.ylabel('R² Score')
+plt.show()
+
+plt.figure(figsize=(10, 6))
+sns.barplot(x='Model', y='MSE', data=results_df, palette=['#36A2EB', '#FF6384', '#FFCE56'])
+plt.title('Model Comparison: Mean Squared Error')
+plt.ylabel('MSE')
+plt.show()
+
+# Step 8: Feature Importance (for Random Forest)
+rf_model = models['Random Forest']
+feature_importance = pd.Series(rf_model.feature_importances_, index=X.columns).sort_values(ascending=False)
+plt.figure(figsize=(10, 6))
+sns.barplot(x=feature_importance.values, y=feature_importance.index)
+plt.title('Feature Importance (Random Forest)')
+plt.xlabel('Importance')
+plt.show()
+def predict_population_growth(model_name, year, birth_rate, death_rate, migration_rate, gdp_per_capita, urbanization_rate, literacy_rate, life_expectancy):
+    # Prepare input data
+    input_data = np.array([[year, birth_rate, death_rate, migration_rate, gdp_per_capita, urbanization_rate, literacy_rate, life_expectancy]])
+    input_scaled = scaler.transform(input_data)
+    
+    # Select model
+    model = models[model_name]
+    
+    # Predict
+    prediction = model.predict(input_scaled)[0]
+    
+    # Return prediction and visualizations
+    return (
+        f"Predicted Population Growth Rate: {prediction:.2f}%",
+        "correlation_matrix.png",
+        "population_growth_distribution.png",
+        "population_growth_trend.png",
+        "population_growth_vs_gdp.png",
+        "model_comparison_r2.png",
+        "model_comparison_mse.png",
+        "feature_importance.png"
+    )
+
+# Define Gradio interface
+iface = gr.Interface(
+    fn=predict_population_growth,
+    inputs=[
+        gr.Dropdown(choices=['Linear Regression', 'Random Forest', 'SVR'], label="Select Model"),
+        gr.Number(label="Year", value=2020),
+        gr.Number(label="Birth Rate (per 1000)", value=10.0),
+        gr.Number(label="Death Rate (per 1000)", value=5.0),
+        gr.Number(label="Migration Rate (per 1000)", value=0.0),
+        gr.Number(label="GDP Per Capita (USD)", value=10000.0),
+        gr.Number(label="Urbanization Rate (%)", value=50.0),
+        gr.Number(label="Literacy Rate (%)", value=90.0),
+        gr.Number(label="Life Expectancy (years)", value=70.0)
+    ],
+    outputs=[
+        gr.Textbox(label="Prediction"),
+        gr.Image(label="Correlation Matrix"),
+        gr.Image(label="Population Growth Rate Distribution"),
+        gr.Image(label="Population Growth Trend"),
+        gr.Image(label="Population Growth vs GDP"),
+        gr.Image(label="Model Comparison: R² Scores"),
+        gr.Image(label="Model Comparison: MSE"),
+        gr.Image(label="Feature Importance (Random Forest)")
+    ],
+    title="Population Growth Rate Prediction",
+    description="Enter values for the features and select a model to predict the population growth rate. Visualizations show dataset insights and model performance."
+)
+
+# Launch Gradio interface
+iface.launch()
